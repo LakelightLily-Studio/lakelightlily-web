@@ -81,7 +81,7 @@ export async function onRequestGet({ request }) {
 
   const { release, entry } = result;
   const assets = {};
-  for (const key of ['arm64', 'x86_64', 'universal']) {
+  for (const key of ['arm64', 'x86_64', 'universal', 'arm64_dmg', 'x86_64_dmg']) {
     const asset = normalizeAsset(release.assets?.[key]);
     if (asset) assets[key] = asset;
   }

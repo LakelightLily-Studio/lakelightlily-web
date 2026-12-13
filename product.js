@@ -255,3 +255,34 @@ if (luckButton) {
     luckButton.classList.add('rolling');
   });
 }
+
+// ---------- PS 下载：与启动器更新同源（国内清单优先），失败保留 HTML 静态链接 ----------
+const psLinks = document.querySelectorAll('[data-ps-arch]');
+if (psLinks.length) {
+  const versionLine = document.getElementById('ps-version');
+  const zipLinks = document.querySelectorAll('[data-ps-zip]');
+  const mirrorLine = document.getElementById('ps-mirror');
+  const applyRelease = release => {
+    if (versionLine && release.version) {
+      versionLine.textContent = `v${release.version} · 需要 macOS ${release.minMacOS || '12.0'} 或更高版本`;
+    }
+    for (const link of psLinks) {
+      const arch = link.dataset.psArch;
+      const asset = release.assets?.[`${arch}_dmg`];
+      if (asset?.url) link.href = asset.url;
+    }
+    let hasZip = false;
+    for (const link of zipLinks) {
+      const asset = release.assets?.[link.dataset.psZip];
+      if (asset?.url) {
+        link.href = asset.url;
+        hasZip = true;
+      }
+    }
+    if (mirrorLine) mirrorLine.hidden = !hasZip;
+  };
+  fetch('/api/ps-release', { cache: 'no-cache' })
+    .then(response => (response.ok ? response.json() : Promise.reject(new Error('ps-release unavailable'))))
+    .then(applyRelease)
+    .catch(() => { /* 清单不可达时沿用页面里的 GitHub 静态链接 */ });
+}
