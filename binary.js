@@ -467,6 +467,7 @@
   const membersEmptyText = document.getElementById('members-empty-text');
   const ORG_CACHE = 'lakelight-org-marking';
   const ORG_README = 'https://raw.githubusercontent.com/LakelightLily-Studio/.github/main/profile/README.md';
+  const MEMBERS_API = '/api/members';
   // 内嵌快照：gh 读取的组织标记，仅在网络失败时使用。
   const MEMBER_SNAPSHOT = [['functy23', '工作室维护者'], ['Fakani', '组织成员']];
   function parseMembers(text) {
@@ -534,17 +535,27 @@
     let cached = null;
     try { cached = JSON.parse(localStorage.getItem(ORG_CACHE)); } catch { cached = null; }
     if (cached && Array.isArray(cached.list) && cached.list.length) showMembers(cached.list);
+    let list = null;
     try {
-      const response = await fetch(ORG_README, { cache: 'no-cache' });
+      const response = await fetch(MEMBERS_API, { cache: 'no-cache' });
       if (response.ok) {
-        const list = parseMembers(await response.text());
-        try { localStorage.setItem(ORG_CACHE, JSON.stringify({ t: Date.now(), list })); } catch { /* 隐私模式忽略 */ }
-        if (list.length) showMembers(list);
-        else if (MEMBER_SNAPSHOT.length) showSnapshot();
-        else showMembersEmpty('private');
-        return;
+        const data = await response.json();
+        if (Array.isArray(data.members)) list = data.members;
       }
-    } catch { /* 落到缓存或空态 */ }
+    } catch { /* 同源接口不可用，退回直连 GitHub */ }
+    if (!list) {
+      try {
+        const response = await fetch(ORG_README, { cache: 'no-cache' });
+        if (response.ok) list = parseMembers(await response.text());
+      } catch { /* 落到缓存或空态 */ }
+    }
+    if (list) {
+      try { localStorage.setItem(ORG_CACHE, JSON.stringify({ t: Date.now(), list })); } catch { /* 隐私模式忽略 */ }
+      if (list.length) showMembers(list);
+      else if (MEMBER_SNAPSHOT.length) showSnapshot();
+      else showMembersEmpty('private');
+      return;
+    }
     if (cached && Array.isArray(cached.list) && cached.list.length) showMembers(cached.list);
     else if (MEMBER_SNAPSHOT.length) showSnapshot();
     else showMembersEmpty('unreachable');
