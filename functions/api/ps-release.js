@@ -35,11 +35,13 @@ function pickRelease(manifest) {
 async function reachable(url) {
   try {
     const response = await fetch(url, {
-      method: 'HEAD',
+      method: 'GET',
       redirect: 'follow',
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(6000),
     });
-    return response.ok;
+    const ok = response.ok;
+    response.body?.cancel();
+    return ok;
   } catch {
     return false;
   }
