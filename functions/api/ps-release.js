@@ -32,12 +32,33 @@ function pickRelease(manifest) {
   return usable.reduce((best, release) => (isNewer(release.version, best.version) ? release : best));
 }
 
-function normalizeAsset(asset) {
+async function reachable(url) {
+  try {
+    const response = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(5000),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function normalizeAsset(asset) {
   if (!asset || typeof asset.url !== 'string') return null;
   const mirrors = Array.isArray(asset.mirrors) ? asset.mirrors.filter(url => typeof url === 'string') : [];
+  const candidates = [...new Set([asset.url, ...mirrors])];
+  let url = candidates[0];
+  for (const candidate of candidates) {
+    if (await reachable(candidate)) {
+      url = candidate;
+      break;
+    }
+  }
   return {
-    url: asset.url,
-    mirrors: [...new Set([asset.url, ...mirrors])],
+    url,
+    mirrors: candidates,
     size: Number.isFinite(asset.size) ? asset.size : null,
     sha256: typeof asset.sha256 === 'string' ? asset.sha256 : null,
   };
@@ -82,7 +103,7 @@ export async function onRequestGet({ request }) {
   const { release, entry } = result;
   const assets = {};
   for (const key of ['arm64', 'x86_64', 'universal', 'arm64_dmg', 'x86_64_dmg']) {
-    const asset = normalizeAsset(release.assets?.[key]);
+    const asset = await normalizeAsset(release.assets?.[key]);
     if (asset) assets[key] = asset;
   }
 
